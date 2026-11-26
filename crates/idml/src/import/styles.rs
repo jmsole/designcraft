@@ -69,6 +69,8 @@ impl<'r> Importer<'r> {
             self.object_names.insert(id.clone(), n);
             self.object_els.insert(id.clone(), e.clone());
         }
+        self.object_craft = self.object_els.values().map(crate::xml::to_craft).collect();
+        self.object_chains.borrow_mut().clear();
         for (id, e) in &paras {
             self.para_els.insert(id.clone(), e.clone());
         }

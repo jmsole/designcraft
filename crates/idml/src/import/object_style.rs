@@ -34,15 +34,40 @@ pub(super) fn corners_in(levels: &[&El], prefix: &str) -> Option<[Corner; 4]> {
     Some(out)
 }
 
+/// An object style chain, resolved: craft-idml's stack, and its styles as this crate's elements
+/// (nearest first, then `[None]`).
+pub(super) struct ObjectChain {
+    stack: craft_idml::model::ObjectStyleStack,
+    els: Vec<El>,
+}
+
+impl std::ops::Deref for ObjectChain {
+    type Target = [El];
+    fn deref(&self) -> &[El] {
+        &self.els
+    }
+}
+
 impl<'r> Importer<'r> {
     /// An item's object style chain: its applied style, the styles that one is based on, then
     /// `[None]` (cycle-safe).
-    pub(super) fn object_style_chain(&self, e: &El) -> Vec<El> {
-        let model = crate::xml::to_craft(e);
-        let styles: Vec<_> = self.object_els.values().map(crate::xml::to_craft).collect();
-        let values = craft_idml::model::Values::of(&model);
-        let reference = values.get("AppliedObjectStyle");
-        craft_idml::model::ObjectStyleStack::from_styles(&styles, reference, true).styles().iter().cloned().map(crate::xml::from_craft).collect()
+    pub(super) fn object_style_chain(&self, e: &El) -> std::rc::Rc<ObjectChain> {
+        self.object_chain(e.get("AppliedObjectStyle"))
+    }
+
+    /// The resolved object style chain of `reference`, resolved once per reference: resolving it
+    /// against every style, and copying it, for every page item made opening a document with many
+    /// object styles about ten times slower.
+    fn object_chain(&self, reference: Option<&str>) -> std::rc::Rc<ObjectChain> {
+        let mut cache = self.object_chains.borrow_mut();
+        cache
+            .entry(reference.map(str::to_owned))
+            .or_insert_with(|| {
+                let stack = craft_idml::model::ObjectStyleStack::from_styles(&self.object_craft, reference, true);
+                let els = stack.styles().iter().cloned().map(crate::xml::from_craft).collect();
+                std::rc::Rc::new(ObjectChain { stack, els })
+            })
+            .clone()
     }
 
     /// Object style `id` and the styles it is based on, nearest first (cycle-safe, at most 16).
@@ -51,11 +76,8 @@ impl<'r> Importer<'r> {
     /// item only the values that differ from its style. Effects whose category the applied style turns
     /// off (`ObjectStyle*EffectsCategorySettings`) come from the item alone.
     pub(super) fn with_style(&self, e: &El, name: &str) -> Option<El> {
-        let model = crate::xml::to_craft(e);
-        let styles: Vec<_> = self.object_els.values().map(crate::xml::to_craft).collect();
-        let values = craft_idml::model::Values::of(&model);
-        let reference = values.get("AppliedObjectStyle");
-        craft_idml::model::ObjectStyleStack::from_styles(&styles, reference, true).merged_child(&model, name).map(crate::xml::from_craft)
+        let model = crate::xml::to_craft_only(e, &[name]);
+        self.object_chain(e.get("AppliedObjectStyle")).stack.merged_child(&model, name).map(crate::xml::from_craft)
     }
 
     /// Reads the drop shadow, feather, gradient feather and directional feather of a
@@ -107,7 +129,7 @@ impl<'r> Importer<'r> {
     /// BasedOn chain that has the setting. `None` when the style sets neither.
     pub(super) fn style_effects(&mut self, e: &El) -> Option<Effects> {
         let model = crate::xml::to_craft(e);
-        let mut styles: Vec<_> = self.object_els.values().map(crate::xml::to_craft).collect();
+        let mut styles = self.object_craft.clone();
         let reference = craft_idml::model::Values::of(&model).self_id().map(str::to_owned);
         if !styles.iter().any(|style| craft_idml::model::Values::of(style).self_id() == reference.as_deref()) {
             styles.push(model.clone());
@@ -121,9 +143,9 @@ impl<'r> Importer<'r> {
 
     pub(super) fn stroke_from(&mut self, e: &El, item: Option<&El>) -> Stroke {
         let model_elements = if item.is_some() {
-            std::iter::once(e).chain(self.object_style_chain(e).iter()).map(crate::xml::to_craft).collect::<Vec<_>>()
+            std::iter::once(e).chain(self.object_style_chain(e).iter()).map(|l| crate::xml::to_craft_only(l, &[])).collect::<Vec<_>>()
         } else {
-            vec![crate::xml::to_craft(e)]
+            vec![crate::xml::to_craft_only(e, &[])]
         };
         let model_refs: Vec<_> = model_elements.iter().collect();
         let model = craft_idml::model::StrokeValues::from_elements(&model_refs);

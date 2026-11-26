@@ -180,6 +180,10 @@ struct Importer<'r> {
     table_names: HashMap<String, String>,
     /// Object style Self → element (attribute fallback for page items).
     object_els: HashMap<String, El>,
+    /// `object_els` converted for craft-idml once, not on every page item's style lookup.
+    object_craft: Vec<craft_xml::El>,
+    /// Resolved object style chains by `AppliedObjectStyle`, built from `object_craft`.
+    object_chains: std::cell::RefCell<HashMap<Option<String>, std::rc::Rc<object_style::ObjectChain>>>,
     /// Paragraph style Self → element (attribute fallback for partly overridden settings).
     para_els: HashMap<String, El>,
     layers: Vec<Layer>,
@@ -287,6 +291,8 @@ impl<'r> Importer<'r> {
             cell_names: HashMap::new(),
             table_names: HashMap::new(),
             object_els: HashMap::new(),
+            object_craft: Vec::new(),
+            object_chains: std::cell::RefCell::default(),
             para_els: HashMap::new(),
             layers: Vec::new(),
             layer_ids: HashMap::new(),

@@ -207,6 +207,24 @@ pub(crate) fn to_craft(el: &El) -> craft_xml::El {
     }
 }
 
+/// [`to_craft`] of the attributes, the `<Properties>` child and the direct children named
+/// `keep`: what a reader of a page item's own settings looks at, without copying its contents
+/// (a group's items, a frame's paths) for every setting read.
+pub(crate) fn to_craft_only(el: &El, keep: &[&str]) -> craft_xml::El {
+    craft_xml::El {
+        name: el.name.clone(),
+        attrs: el.attrs.clone(),
+        children: el
+            .children
+            .iter()
+            .filter_map(|node| match node {
+                Node::El(child) if child.local() == "Properties" || keep.contains(&child.local()) => Some(craft_xml::Node::El(to_craft(child))),
+                _ => None,
+            })
+            .collect(),
+    }
+}
+
 /// How deep elements may nest. InDesign's packages stay under a few dozen levels; the tree is
 /// walked and dropped recursively afterwards, so unbounded nesting is refused here, not left to
 /// run into the stack (#712).

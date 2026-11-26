@@ -138,7 +138,23 @@ fn next_object_id(pdf: &Pdf, start: i32) -> Result<ObjectIdentifier> {
     Err(damaged())
 }
 
+/// The stream for the last profile encoded: compressing the working CMYK profile (FOGRA39,
+/// about 2 MB) again for every export cost tens of milliseconds a page.
+static LAST_ICC_STREAM: std::sync::Mutex<Option<(Vec<u8>, Vec<u8>)>> = std::sync::Mutex::new(None);
+
 fn encode_icc_stream(icc: &[u8]) -> Result<Vec<u8>> {
+    let mut last = LAST_ICC_STREAM.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some((source, stream)) = last.as_ref()
+        && source.as_slice() == icc
+    {
+        return Ok(stream.clone());
+    }
+    let stream = encode_icc_stream_uncached(icc)?;
+    *last = Some((icc.to_vec(), stream.clone()));
+    Ok(stream)
+}
+
+fn encode_icc_stream_uncached(icc: &[u8]) -> Result<Vec<u8>> {
     let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
     encoder.write_all(icc).map_err(|_| damaged())?;
     let compressed = encoder.finish().map_err(|_| damaged())?;

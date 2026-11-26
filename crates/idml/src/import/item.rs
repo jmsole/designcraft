@@ -82,7 +82,8 @@ impl<'r> Importer<'r> {
         // Fill and stroke.
         if tag != "Group" {
             let style_chain = self.object_style_chain(e);
-            let fill_elements = std::iter::once(e).chain(style_chain.iter()).map(crate::xml::to_craft).collect::<Vec<_>>();
+            // The readers look only at attributes and `<Properties>` (`Values::of`), not at the item's contents.
+            let fill_elements = std::iter::once(e).chain(style_chain.iter()).map(|l| crate::xml::to_craft_only(l, &[])).collect::<Vec<_>>();
             let fill_refs: Vec<_> = fill_elements.iter().collect();
             let fill_values = craft_idml::model::FillValues::from_elements(&fill_refs);
             if let Some(f) = fill_values.color.as_deref() {
@@ -126,8 +127,9 @@ impl<'r> Importer<'r> {
         if tag != "Group" {
             let style_chain = self.object_style_chain(e);
             let levels: Vec<&El> = std::iter::once(e).chain(style_chain.iter()).collect();
-            let corner_option = |n: &str| levels.iter().find_map(|s| craft_idml::model::Values::of(&crate::xml::to_craft(s)).corner_values(n).option);
-            let corner_radius = |n: &str| levels.iter().find_map(|s| craft_idml::model::Values::of(&crate::xml::to_craft(s)).corner_values(n).radius);
+            let level_values: Vec<_> = levels.iter().map(|s| craft_idml::model::Values::of(&crate::xml::to_craft_only(s, &[]))).collect();
+            let corner_option = |n: &str| level_values.iter().find_map(|v| v.corner_values(n).option);
+            let corner_radius = |n: &str| level_values.iter().find_map(|v| v.corner_values(n).radius);
             let mut corners = CornerOptions::default();
             for (i, n) in crate::export::corner_names(&it.path).iter().enumerate() {
                 let shape = corner_option(n).as_deref().map(names::corner_in).unwrap_or_default();
