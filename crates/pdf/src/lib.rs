@@ -147,6 +147,10 @@ pub struct PdfOptions {
     pub tagged: bool,
     /// Interactive PDF: placed video and sound are embedded and play in Screen annotations.
     pub media: bool,
+    /// A plain export (no standard) attaches the working CMYK profile as `/DefaultCMYK`, about
+    /// 700 KB, so viewers show CMYK colours calibrated. Off leaves it out: a smaller file, CMYK
+    /// shown uncalibrated (for quick previews). PDF/X-4 keeps it, as its output intent's profile.
+    pub cmyk_profile: bool,
     /// PDF/X-1a: the resolution (pixels per inch) craft-prepress's flattener rasterizes complex
     /// transparent regions at.
     pub flatten_dpi: f32,
@@ -180,6 +184,7 @@ impl Default for PdfOptions {
             created: None,
             tagged: false,
             media: false,
+            cmyk_profile: true,
             flatten_dpi: 300.0,
             shadows: Default::default(),
         }

@@ -75,6 +75,7 @@ pub(crate) fn options(p: &Value, page_count: usize) -> Result<PdfOptions> {
         author: str_param(p, "author").map(str::to_string),
         tagged: p.get("tagged").and_then(Value::as_bool).unwrap_or(false),
         media: p.get("media").and_then(Value::as_bool).unwrap_or(false),
+        cmyk_profile: p.get("cmykProfile").and_then(Value::as_bool).unwrap_or(true),
         created,
         ..PdfOptions::default()
     })
@@ -740,6 +741,13 @@ mod overset_tests {
         let x4_text = String::from_utf8_lossy(&x4);
         assert!(x4_text.contains("/DefaultCMYK ["), "PDF/X-4 export must carry /DefaultCMYK");
         assert!(x4_text.contains("/OutputIntents"), "PDF/X-4 export must keep /OutputIntents");
+
+        // `cmykProfile: false` leaves it out of a plain export; PDF/X-4 keeps it.
+        let (bare, _) = export(&mut s, json!({"cmykProfile": false}));
+        assert!(!String::from_utf8_lossy(&bare).contains("/DefaultCMYK"), "cmykProfile: false must leave /DefaultCMYK out");
+        assert!(bare.len() + 100_000 < plain.len(), "the profile is most of the file: {} vs {}", bare.len(), plain.len());
+        let (x4_bare, _) = export(&mut s, json!({"standard": "x4", "cmykProfile": false}));
+        assert!(String::from_utf8_lossy(&x4_bare).contains("/DefaultCMYK ["), "PDF/X-4 keeps /DefaultCMYK");
 
         let (x1a, _) = export(&mut s, json!({"standard": "x1a"}));
         let x1a_text = String::from_utf8_lossy(&x1a);

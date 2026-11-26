@@ -19,6 +19,9 @@
 
 DesignCraft aims at full Adobe InDesign parity — and to be better: faster, open (documented JSON format + IDML), scriptable by agents (MCP), and available on the web.
 
+- **2026-11-26** · `file.exportPdf {cmykProfile: false}` leaves the working CMYK profile
+  (`/DefaultCMYK`, about 700 KB) out of a plain export, for quick previews; PDF/X-4 keeps it.
+  No readiness percentage change.
 - **2026-11-26** · Fork merged with storytold/designcraft main. Kept from the fork: IDML's
   `OpenTypeFeatures` list and ssNN-as-bit-NN `OTFStylisticSets` (app-side, over craft-idml's
   reader), a custom text variable's `<Properties><Contents>`, paragraph rules moving with
